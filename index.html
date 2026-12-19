@@ -115,8 +115,27 @@ summary{cursor:pointer;padding:11px 0;font-weight:600}details[open]{padding-bott
 .pg{color:#5d6973}
 #view a{-webkit-touch-callout:none;-webkit-user-drag:none}
 #bar a,#bar button,#zoom button{touch-action:manipulation}
+
+/* 筆記 */
+.node.noted::before{content:"✎";position:absolute;left:-11px;top:-13px;width:30px;height:30px;border-radius:50%;background:#ffe89a;color:#5a4300;font-size:17px;line-height:30px}
+#bar #sync{font-size:14px;color:var(--mut);border:1px solid var(--line);padding:3px 10px}#bar #sync.err{color:var(--bad);border-color:var(--bad)}
+.note{margin:14px 0 0}
+.note .add{color:var(--c,var(--ink));border:1.5px dashed var(--line);border-radius:10px;padding:7px 14px;width:100%;font-weight:500}.note .add:hover{background:#f5f7f8}
+.note:not(:has(.add)){background:#fffaea;border-radius:10px;padding:10px 14px}
+.nh{display:flex;gap:12px;align-items:center;font-size:14px}.nh b{font-weight:600}
+.nh button,.nf button,.set button{border:1px solid #c9c2a8;border-radius:7px;padding:2px 10px;background:#fff;font-size:14px;flex:none}
+.note textarea{display:block;width:100%;min-height:120px;margin:8px 0;padding:9px 11px;font:inherit;font-size:16px;line-height:1.6;color:inherit;border:1px solid #c9c2a8;border-radius:8px;background:#fff;resize:vertical;field-sizing:content;max-height:60vh}
+.nv{white-space:pre-wrap;overflow-wrap:anywhere}.nv .math{white-space:normal}
+.nf,.set{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin-top:8px}.nf span,.set span{flex:1}
+.nl{padding:12px 0;border-bottom:1px solid var(--line)}.nl>a{font-weight:600}
+#panel h2.big{font-size:19px;margin-top:30px}
+#gh{border:0;border-radius:14px;padding:24px 28px;width:min(500px,calc(100vw - 28px));color:var(--ink)}#gh::backdrop{background:rgba(20,28,34,.45)}
+#gh h1{font-size:22px;margin:0;font-weight:600}#gh ol{padding-left:1.3em}#gh li{margin:6px 0}#gh a{color:var(--ts)}
+#gh input{width:100%;font:16px/1.5 ui-monospace,Menlo,monospace;padding:9px 11px;border:1px solid #aab4bc;border-radius:8px}
+#gh .row{display:flex;gap:8px;margin-top:16px}#gh .row span{flex:1}#gh .row button{border:1px solid var(--line);border-radius:8px;padding:6px 14px}#gh .row .pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+@media print{#gh{display:none}}
 </style></head><body>
-<nav id="bar"><a href="#" data-all="1">全圖</a><a class="gm" href="#gm">1 GMM</a><a class="ts" href="#ts">2 時間序列</a><a class="pd" href="#pd">3 Panel</a><span class="div"></span><a href="#clue">讀題線索</a><a href="#exam" data-q="1">2025 考古題</a><span class="sp"></span><button id="quiz" aria-pressed="false">遮住箭頭自我測驗</button></nav>
+<nav id="bar"><a href="#" data-all="1">全圖</a><a class="gm" href="#gm">1 GMM</a><a class="ts" href="#ts">2 時間序列</a><a class="pd" href="#pd">3 Panel</a><span class="div"></span><a href="#clue">讀題線索</a><a href="#exam" data-q="1">2025 考古題</a><a href="#notes">我的筆記</a><button id="sync"></button><span class="sp"></span><button id="quiz" aria-pressed="false">遮住箭頭自我測驗</button></nav>
 <main id="view"><div id="world"></div></main>
 <div id="leg"><span><i></i>卡住了，換下一招</span><span><i class="d"></i>別章的同一招</span><span><i class="b"></i>這裡會壞</span><span><i class="o"></i>這次不考</span></div>
 <div id="zoom"><button id="out" aria-label="縮小">−</button><button id="in" aria-label="放大">＋</button></div>
@@ -674,6 +693,162 @@ Q5:{ t:'Fulton 魚市場：IV、GMM、J', p:'30%', pg:2, route:['IV','TSLS','VAR
    ['J','(3) 推導分配', R`令 $U_T=\Omega^{-\frac12}\sqrt T\,\bar g_T(\theta)\dto\N(0,I_\ell)$，$H=\Omega^{-\frac12}G$。 $$J=U_T\tp(I-P_H)U_T+o_p(1)$$ $I-P_H$ 是 rank 為 $\ell-k=1$ 的投影，所以極限是 $\chi^2_1$。`]
   ] }
 }
+</script><script>/* ── 筆記：先存在這台瀏覽器，再同步到私人 repo 的 notes.md ── */
+const GH = { repo: 'Tarawrrs/econ8819-notes', path: 'notes.md' }
+const NB = (() => {
+  const KEY = 'econ8819-notes', TOK = 'econ8819-ghtoken', HEAD = '<!-- econ8819-notes v1 -->'
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  // n 目前的筆記、b 上次和 GitHub 一致時的樣子、p 正要送出的版本。「會了」也存在這裡，代號前面加 ok:
+  let S = { n: {}, b: {}, p: {}, last: 0 }, editing = null, full = false
+  const get = k => localStorage.getItem(k), load = () => { try { const s = JSON.parse(get(KEY)); if (s && s.n) { S = { b: {}, p: {}, last: 0, ...s }; return true } } catch {} }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); full = false } catch { full = true } }
+  if (!load()) { try { for (const id of JSON.parse(get('econ8819-ok') || '[]')) S.n['ok:' + id] = '1' } catch {} }
+  let tok = ''; try { tok = get(TOK) || '' } catch {}
+  const at = (o, k) => Object.hasOwn(o, k) ? o[k] : '', keys = (...o) => new Set(o.flatMap(x => Object.keys(x)))
+  const differ = (a, b) => [...keys(a, b)].some(k => at(a, k) !== at(b, k)), dirty = () => differ(S.n, S.b)
+  const known = () => new Set(Object.keys(S.n).filter(k => k.startsWith('ok:') && S.n[k]).map(k => k.slice(3)))
+
+  /* 顯示：$ $、$$ $$、\( \)、\[ \]、\begin…\end、**粗體** */
+  function html (s) {
+    const keep = [], put = (t, d) => { keep.push(d ? `<div class="math">${katex.renderToString(t, { displayMode: true, output: 'html', throwOnError: false })}</div>` : katex.renderToString(t, { output: 'html', throwOnError: false })); return '\u0001' + (keep.length - 1) + '\u0002' }
+    s = s.replace(/[\u0001\u0002]/g, '').replace(/\n?(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|(\\begin\{([a-z]+\*?)\}[\s\S]+?\\end\{\4\}))\n?/g, (_, a, b, c) => put(a || b || c, true))
+      .replace(/\\\((.+?)\\\)|\$((?:\\.|[^$\\\n])+?)\$/g, (_, a, b) => put(a || b, false))
+    return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\u0001(\d+)\u0002/g, (_, i) => keep[i])
+  }
+  const name = k => CH[k] ? CH[k].t + ' 整章' : N[k] ? N[k].t : Q[k] ? `2025 第 ${k[1]} 題` : k.split('>').map(x => N[x] ? N[x].t : x).join(' → ')
+  const chap = k => CH[k] ? k : N[k.split('>')[0]] ? N[k.split('>')[0]].c : 'q'
+
+  /* 筆記欄 */
+  function inner (k, label = '我的筆記') {
+    const t = at(S.n, k)
+    if (editing === k) return `<div class="nh"><b>${label}</b><button data-nb="done">完成</button></div><textarea rows="5" aria-label="${label}" placeholder="公式用 $ 包起來，例如 $\\frac{1}{n}\\sum_i Z_i\\varepsilon_i$；獨立一行用 $$">${esc(t)}</textarea><div class="nv">${html(t)}</div><div class="nf"><span data-st></span><button data-nb="sync">立即同步</button></div>`
+    return t ? `<div class="nh"><b>${label}</b><button data-nb="edit">編輯</button></div><div class="nv">${html(t)}</div>` : `<button class="add" data-nb="edit">＋ ${label === '我的筆記' ? '寫筆記' : label}</button>`
+  }
+  const box = (k, label) => `<section class="note" data-k="${esc(k)}" data-l="${label || '我的筆記'}">${inner(k, label)}</section>`
+  function paint (el) { el.innerHTML = inner(el.dataset.k, el.dataset.l); status() }
+  const marks = () => { for (const id in N) { const e = $('#n-' + id); if (e) e.classList.toggle('noted', !!at(S.n, id)) } }
+  function page () {
+    const ks = Object.keys(S.n).filter(k => S.n[k] && !k.startsWith('ok:') && !CH[k]), ord = [...Object.keys(N), ...Object.keys(Q)], rank = k => ord.indexOf(k.split('>')[0]) + (k.includes('>') ? .5 : 0)
+    const list = c => ks.filter(k => chap(k) === c).sort((a, b) => rank(a) - rank(b)).map(k => `<div class="nl"><a href="#${esc(k)}">${esc(name(k))}</a><div class="nv">${html(S.n[k])}</div></div>`).join('')
+    return `<div><h1>我的筆記</h1><p class="lead">點地圖上任何一個框、箭頭或考古題，都可以寫。寫過的會收在這裡。</p>
+    <div class="set"><span data-st></span><button data-nb="sync">立即同步</button><button data-nb="set">同步設定</button></div>
+    ${Object.entries(CH).sort((a, b) => a[1].n - b[1].n).map(([c, x]) => `<div class="${c}"><h2 class="big">${x.n}　${x.t}</h2>${box(c, '整章筆記')}${list(c)}</div>`).join('')}${list('q') ? `<h2 class="big">2025 考古題</h2>${list('q')}` : ''}</div>`
+  }
+
+  /* 同步 */
+  const line = k => k.startsWith('ok:') ? 0 : 1
+  function write (n) {
+    const ok = Object.keys(n).filter(k => !line(k) && n[k]).map(k => k.slice(3)).sort(), ks = Object.keys(n).filter(k => line(k) && n[k])
+    const ord = [...Object.keys(CH), ...Object.keys(N), ...E.map(e => e[0] + '>' + e[1]), ...Object.keys(Q)]; ks.sort((a, b) => ord.indexOf(a) - ord.indexOf(b) || (a < b ? -1 : 1))
+    return `${HEAD}\n# ECON 8819 筆記\n\n<!-- known:${ok.join(',')} -->\n` + ks.map(k => `\n## ${name(k)}\n\n<!-- note:${k} -->\n${n[k]}\n<!-- /note -->\n`).join('')
+  }
+  function read (s) {
+    s = s.replace(/\r\n/g, '\n'); if (!s.includes(HEAD)) throw 'notes.md 格式不對，先不覆蓋'
+    const n = {}; for (const m of s.matchAll(/^<!-- note:(\S+) -->\n([\s\S]*?)\n<!-- \/note -->$/gm)) n[m[1]] = m[2]
+    for (const id of (s.match(/^<!-- known:(.*) -->$/m)?.[1] || '').split(',')) if (id) n['ok:' + id] = '1'
+    return n
+  }
+  function merge (R) { // 三方比對：只有一邊改就用那邊；兩邊都改就兩份都留
+    const before = { ...S.n }
+    for (const k of keys(S.n, S.b, R)) {
+      const L = at(S.n, k), r = at(R, k), B = at(S.b, k); let t = L
+      if (L !== r) {
+        if (L === B) t = r
+        else if (r === B || r === at(S.p, k) && Object.hasOwn(S.p, k) || L.includes(r)) t = L
+        else if (r.includes(L)) t = r
+        else t = L + '\n\n【另一台裝置的版本】\n' + r
+      }
+      if (t) S.n[k] = t; else delete S.n[k]
+    }
+    S.b = { ...R }; S.p = {}; save(); return differ(before, S.n)
+  }
+  const enc = s => { let o = ''; for (const c of new TextEncoder().encode(s)) o += String.fromCharCode(c); return btoa(o) }, dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)))
+  const api = (method, body) => fetch(`https://api.github.com/repos/${GH.repo}/contents/${GH.path}`, { method, cache: 'no-store', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) })
+  const why = s => s === 401 ? 'token 無效或過期' : s === 403 ? 'token 沒有寫入權限' : s === 404 ? 'token 沒選到 econ8819-notes' : 'GitHub 回應 ' + s
+  let busy = false, again = false, err = '', timer = 0, tried = 0
+  const later = ms => { clearTimeout(timer); if (tok) timer = setTimeout(sync, ms) }
+  async function sync () {
+    if (!tok) return; if (busy) { again = true; return }
+    clearTimeout(timer); busy = true; tried = Date.now(); status(); let changed = false
+    try {
+      for (let i = 0; ; i++) {
+        const r = await api('GET'); let sha, R = {}
+        if (r.ok) { const j = await r.json(); sha = j.sha; R = read(dec(j.content)) } else if (r.status !== 404) throw why(r.status)
+        else S.b = {} // 檔案不見了：當成還沒上傳，不刪這台的筆記
+        changed = merge(R) || changed
+        if (!dirty()) break
+        const snap = { ...S.n }; S.p = snap; save()
+        const w = await api('PUT', { message: '更新筆記', content: enc(write(snap)), ...(sha && { sha }) })
+        if (w.ok) { S.b = snap; S.p = {}; break }
+        if ((w.status === 409 || w.status === 422) && i < 3) continue // 別台剛好先寫入：重新抓、合併、再送
+        throw why(w.status)
+      }
+      err = ''; S.last = Date.now(); save()
+    } catch (e) { err = typeof e === 'string' ? e : navigator.onLine ? '連不上 GitHub，先存在這台' : '離線，先存在這台' }
+    busy = false; if (changed) refresh(); status()
+    if (again || (!err && dirty())) { again = false; later(3000) } else if (err && !/token|格式/.test(err) && document.visibilityState === 'visible') later(30000)
+  }
+  function refresh () { // 別台的更新進來了：更新畫面，正在打的字不動
+    marks(); NB.onKnown && NB.onKnown()
+    for (const el of $$('.note')) {
+      const a = el.querySelector('textarea'), t = at(S.n, el.dataset.k)
+      if (!a) paint(el); else if (a.value !== t) { const p = a.selectionStart; a.value = t; a.setSelectionRange(p, p); el.querySelector('.nv').innerHTML = html(t) }
+    }
+    if (location.hash === '#notes' && !editing) NB.reload()
+  }
+  const hm = t => { const d = new Date(t), p = x => String(x).padStart(2, '0'); return (d.toDateString() === new Date().toDateString() ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + p(d.getHours()) + ':' + p(d.getMinutes()) }
+  function status () {
+    const long = full ? '瀏覽器存不下，請先複製筆記' : !tok ? '只存在這台，還沒設定同步' : busy ? '同步中…' : err ? err : dirty() ? '已存在這台，等一下自動同步' : S.last ? '已同步 ' + hm(S.last) : '還沒同步'
+    $$('[data-st]').forEach(e => { e.textContent = long }); const b = $('#sync')
+    b.textContent = !tok ? '設定同步' : busy ? '同步中…' : err ? '同步失敗' : dirty() ? '同步' : S.last ? '已同步 ' + hm(S.last) : '同步'
+    b.title = long + (tok ? '。點一下立即同步' : ''); b.classList.toggle('err', !!(tok && err) || full)
+    $$('[data-nb=sync]').forEach(e => { e.textContent = tok ? '立即同步' : '設定同步' })
+  }
+  const manual = () => !tok || /token/.test(err) ? setup() : sync()
+
+  function setup () {
+    const d = document.createElement('dialog'); d.id = 'gh'
+    d.innerHTML = `<form method="dialog"><h1>同步到 GitHub</h1><p>筆記會存進你的私人 repo <b>${GH.repo}</b>。每台裝置設定一次，之後自動同步。</p>
+    <ol><li>開 <a href="https://github.com/settings/personal-access-tokens/new?name=econ8819-notes&target_name=Tarawrrs&expires_in=90&contents=write" target="_blank" rel="noopener">GitHub 新增 token</a></li><li>Repository access 選 <b>Only select repositories</b>，再選 <b>econ8819-notes</b></li><li>Permissions 裡的 Contents 要是 <b>Read and write</b></li><li>按 Generate token，複製後貼在下面</li></ol>
+    <input type="password" autocomplete="off" spellcheck="false" aria-label="GitHub token" placeholder="github_pat_…"><p class="mut" role="status">${tok ? '這台已經設定過，貼新的會取代舊的。' : 'token 只存在這台裝置的瀏覽器裡。'}</p>
+    <div class="row">${tok ? '<button type="button" data-rm>移除這台的 token</button>' : ''}<span></span><button type="button" data-no>取消</button><button class="pri">儲存並同步</button></div></form>`
+    document.body.append(d); d.showModal(); const close = () => { d.close(); d.remove() }; d.onclose = () => d.remove()
+    const msg = t => { d.querySelector('[role=status]').textContent = t }
+    d.querySelector('[data-no]').onclick = close
+    if (tok) d.querySelector('[data-rm]').onclick = () => { tok = ''; err = ''; clearTimeout(timer); localStorage.removeItem(TOK); status(); close() }
+    d.querySelector('form').onsubmit = async e => {
+      e.preventDefault(); const t = d.querySelector('input').value.trim()
+      if (!/^github_pat_\w{20,}$/.test(t)) return msg('這不像 fine-grained token，開頭應該是 github_pat_')
+      if (busy) return msg('正在同步，請稍等再按一次')
+      tok = t; msg('同步中…'); await sync()
+      if (/token/.test(err)) { msg(err + '，請檢查上面第 2、3 步'); try { tok = get(TOK) || '' } catch { tok = '' } return status() }
+      try { localStorage.setItem(TOK, t) } catch {} close()
+    }
+  }
+
+  function start () {
+    const open = el => { editing = el.dataset.k; $$('.note textarea').forEach(a => { const o = a.closest('.note'); if (o !== el) paint(o) }); paint(el); const a = el.querySelector('textarea'); a.focus({ preventScroll: true }); a.setSelectionRange(a.value.length, a.value.length); el.scrollIntoView({ block: 'nearest' }) }
+    const done = el => { editing = null; paint(el); later(300); el.querySelector('[data-nb=edit]').focus({ preventScroll: true }) }
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-nb]'); if (!b) return
+      const el = b.closest('.note'); ({ edit: () => open(el), done: () => done(el), sync: manual, set: setup })[b.dataset.nb]()
+    })
+    document.addEventListener('input', e => {
+      const el = e.target.closest('.note'); if (!el) return
+      const t = e.target.value.replace(/^<!-- \/?note.*$/gm, ''), k = el.dataset.k; if (t.trim()) S.n[k] = t; else delete S.n[k]
+      save(); el.querySelector('.nv').innerHTML = html(t); marks(); status(); later(4000)
+    })
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing && e.target.matches('.note textarea')) { e.stopImmediatePropagation(); done(e.target.closest('.note')) } }, true)
+    $('#sync').onclick = manual
+    addEventListener('online', () => later(500)); addEventListener('focus', () => { if (Date.now() - tried > 15000) later(200) })
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' ? dirty() : Date.now() - tried > 15000) sync() })
+    addEventListener('storage', e => { if (e.key === KEY) { load(); refresh(); status() } else if (e.key === TOK) { tok = e.newValue || ''; status() } })
+    marks(); status(); sync()
+  }
+  const setKnown = (id, on) => { if (on) S.n['ok:' + id] = '1'; else delete S.n['ok:' + id]; save(); status(); later(4000) }
+  return { known, setKnown, box, page, start, marks, status, html, reload: () => {} }
+})()
 </script><script>const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 const Y0 = 190, PITCH = 206, H = 100, OFF = 20
 const MAC = {'\\b':'\\beta','\\bh':'\\hat{\\beta}','\\e':'\\varepsilon','\\tp':'^{\\top}','\\N':'\\mathcal{N}','\\pto':'\\xrightarrow{\\;p\\;}','\\dto':'\\xrightarrow{\\;d\\;}'}
@@ -693,7 +868,7 @@ function fmt (s) {
 }
 const world = $('#world'), view = $('#view'), body = document.body
 const pos = id => { const n = N[id]; return { x: CH[n.c].x + OFF + n.x, y: Y0 + n.r * PITCH, w: n.w } }
-let ok = new Set(); try { ok = new Set(JSON.parse(localStorage.getItem('econ8819-ok') || '[]')) } catch {}
+let ok = NB.known()
 
 /* ── 畫圖 ── */
 function rounded (p, r = 16) {
@@ -808,23 +983,27 @@ function qHTML (k) {
 
 /* ── 路由：每個畫面都有網址，上一頁可用 ── */
 function clear () { world.classList.remove('dim'); $$('.sel,.hit').forEach(e => e.classList.remove('sel', 'hit')); $$('.num').forEach(e => e.remove()) }
-function show (html) { const was = body.classList.contains('open'); body.classList.add('open'); panel.innerHTML = html; $('#panel').scrollTop = 0; return was }
+function show (html, key) {
+  const was = body.classList.contains('open'); body.classList.add('open'); panel.innerHTML = html
+  if (key) (panel.querySelector('.lead,.ask') || panel.querySelector('h1')).insertAdjacentHTML('afterend', NB.box(key)) // 筆記欄放在重點下面
+  NB.status(); $('#panel').scrollTop = 0; return was
+}
 const span = a => a.reduce((g, n) => { const l = g[g.length - 1]; l && l[1] === n - 1 ? l[1] = n : g.push([n, n]); return g }, []).map(([a, b]) => a === b ? a : a + '–' + b).join('、')
 function hitNode (id) { $('#n-' + id).classList.add('hit') }
 function route () {
   const h = decodeURIComponent(location.hash.slice(1)); clear()
   $$('#bar a').forEach(a => a.classList.toggle('on', h ? a.getAttribute('href') === '#' + h || (!!a.dataset.q && /^Q\d/.test(h)) : !!a.dataset.all))
   if (N[h]) {
-    show(nodeHTML(h)); const el = $('#n-' + h); el.classList.add('sel', 'hit'); world.classList.add('dim')
+    show(nodeHTML(h), h); const el = $('#n-' + h); el.classList.add('sel', 'hit'); world.classList.add('dim')
     X.forEach(x => { if (x[0] === h || x[1] === h) { hitNode(x[0]); hitNode(x[1]) } })
     $$('.e,.x,.lab').forEach(e => { if (e.dataset.a === h || e.dataset.b === h) { e.classList.add('hit'); hitNode(e.dataset.a); hitNode(e.dataset.b) } })
     const p = pos(h); look(p.x, p.y + 50)
   } else if (h.includes('>')) {
     const [a, b] = h.split('>'), e = E.find(e => e[0] === a && e[1] === b); if (!e) return
-    show(edgeHTML(a, b, e[2])); world.classList.add('dim'); $$(`[data-id="${h}"]`).forEach(x => x.classList.add('hit', 'sel')); hitNode(a); hitNode(b)
+    show(edgeHTML(a, b, e[2]), h); world.classList.add('dim'); $$(`[data-id="${h}"]`).forEach(x => x.classList.add('hit', 'sel')); hitNode(a); hitNode(b)
     const A = pos(a), B = pos(b); look((A.x + B.x) / 2, (A.y + B.y) / 2 + 50)
   } else if (Q[h]) {
-    show(qHTML(h)); world.classList.add('dim'); const r = Q[h].route
+    show(qHTML(h), h); world.classList.add('dim'); const r = Q[h].route
     r.forEach(id => { // 標號就是右側的步驟編號
       hitNode(id); const at = Q[h].steps.map((x, i) => x[0] === id ? i + 1 : 0).filter(Boolean)
       if (at.length) $('#n-' + id).insertAdjacentHTML('beforeend', `<span class="num">${span(at)}</span>`)
@@ -832,11 +1011,13 @@ function route () {
     $$('.e,.lab').forEach(e => { if (r.includes(e.dataset.a) && r.includes(e.dataset.b)) e.classList.add('hit') })
     const ps = r.map(pos), x0 = Math.min(...ps.map(p => p.x - p.w / 2)) - 60, x1 = Math.max(...ps.map(p => p.x + p.w / 2)) + 60, y0 = Math.min(...ps.map(p => p.y)) - 60, y1 = Math.max(...ps.map(p => p.y)) + 160
     fitBox(x0, y0, x1 - x0, y1 - y0, .95)
-  } else if (h === 'clue' || h === 'exam') { if (boot) fitAll(); show(h === 'clue' ? clueHTML() : examHTML()) } // 地圖不動，免得縮到看不清
+  } else if (h === 'clue' || h === 'exam' || h === 'notes') { if (boot) fitAll(); show(h === 'clue' ? clueHTML() : h === 'exam' ? examHTML() : NB.page()) } // 地圖不動，免得縮到看不清
   else if (h === 'map') { body.classList.remove('open'); draw(true) } // 關掉說明，地圖留在原位
   else { body.classList.remove('open'); CH[h] ? fitCh(h) : fitAll() }
 }
 addEventListener('hashchange', route); let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; route() } else draw() }) // 手機網址列收合只改高度，不重設視角
+NB.reload = () => { panel.innerHTML = NB.page() }
+NB.onKnown = () => { ok = NB.known(); for (const id in N) $('#n-' + id).classList.toggle('ok', ok.has(id)); const b = $('[data-ok]'); if (b) { const y = ok.has(b.dataset.ok); b.classList.toggle('y', y); b.textContent = y ? '✓ 已經會了' : '標成會了' } }
 const go = h => { if (location.hash === '#' + h || (!h && !location.hash)) route(); else location.hash = h }
 
 /* ── 操作 ── */
@@ -847,7 +1028,7 @@ $('#in').onclick = () => { const r = room(); zoomAt(v.k * 1.3, r.w / 2, r.h / 2,
 $('#out').onclick = () => { const r = room(); zoomAt(v.k / 1.3, r.w / 2, r.h / 2, true) }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ok]'); if (b) {
-    const id = b.dataset.ok; ok.has(id) ? ok.delete(id) : ok.add(id); try { localStorage.setItem('econ8819-ok', JSON.stringify([...ok])) } catch {}
+    const id = b.dataset.ok; ok.has(id) ? ok.delete(id) : ok.add(id); NB.setKnown(id, ok.has(id))
     b.classList.toggle('y', ok.has(id)); b.textContent = ok.has(id) ? '✓ 已經會了' : '標成會了'; $('#n-' + id).classList.toggle('ok', ok.has(id)); return
   }
   const a = e.target.closest('a[href^="#"]'); if (!a) return
@@ -880,5 +1061,5 @@ view.addEventListener('gesturechange', e => { e.preventDefault(); if (!pts.size)
 view.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(v.k * Math.exp(-e.deltaY * .01), e.clientX, e.clientY - 52); else { v.x -= e.deltaX; v.y -= e.deltaY; draw() } }, { passive: false })
 view.addEventListener('focusin', () => { view.scrollLeft = view.scrollTop = 0 })
 
-document.fonts.load('18px KaTeX_Main').finally(() => { body.classList.add('boot'); build(); route(); boot = false; requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('boot'))) })
+document.fonts.load('18px KaTeX_Main').finally(() => { body.classList.add('boot'); build(); route(); boot = false; NB.start(); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('boot'))) })
 </script></body></html>

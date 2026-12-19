@@ -17,7 +17,7 @@ function fmt (s) {
 }
 const world = $('#world'), view = $('#view'), body = document.body
 const pos = id => { const n = N[id]; return { x: CH[n.c].x + OFF + n.x, y: Y0 + n.r * PITCH, w: n.w } }
-let ok = new Set(); try { ok = new Set(JSON.parse(localStorage.getItem('econ8819-ok') || '[]')) } catch {}
+let ok = NB.known()
 
 /* ── 畫圖 ── */
 function rounded (p, r = 16) {
@@ -132,23 +132,27 @@ function qHTML (k) {
 
 /* ── 路由：每個畫面都有網址，上一頁可用 ── */
 function clear () { world.classList.remove('dim'); $$('.sel,.hit').forEach(e => e.classList.remove('sel', 'hit')); $$('.num').forEach(e => e.remove()) }
-function show (html) { const was = body.classList.contains('open'); body.classList.add('open'); panel.innerHTML = html; $('#panel').scrollTop = 0; return was }
+function show (html, key) {
+  const was = body.classList.contains('open'); body.classList.add('open'); panel.innerHTML = html
+  if (key) (panel.querySelector('.lead,.ask') || panel.querySelector('h1')).insertAdjacentHTML('afterend', NB.box(key)) // 筆記欄放在重點下面
+  NB.status(); $('#panel').scrollTop = 0; return was
+}
 const span = a => a.reduce((g, n) => { const l = g[g.length - 1]; l && l[1] === n - 1 ? l[1] = n : g.push([n, n]); return g }, []).map(([a, b]) => a === b ? a : a + '–' + b).join('、')
 function hitNode (id) { $('#n-' + id).classList.add('hit') }
 function route () {
   const h = decodeURIComponent(location.hash.slice(1)); clear()
   $$('#bar a').forEach(a => a.classList.toggle('on', h ? a.getAttribute('href') === '#' + h || (!!a.dataset.q && /^Q\d/.test(h)) : !!a.dataset.all))
   if (N[h]) {
-    show(nodeHTML(h)); const el = $('#n-' + h); el.classList.add('sel', 'hit'); world.classList.add('dim')
+    show(nodeHTML(h), h); const el = $('#n-' + h); el.classList.add('sel', 'hit'); world.classList.add('dim')
     X.forEach(x => { if (x[0] === h || x[1] === h) { hitNode(x[0]); hitNode(x[1]) } })
     $$('.e,.x,.lab').forEach(e => { if (e.dataset.a === h || e.dataset.b === h) { e.classList.add('hit'); hitNode(e.dataset.a); hitNode(e.dataset.b) } })
     const p = pos(h); look(p.x, p.y + 50)
   } else if (h.includes('>')) {
     const [a, b] = h.split('>'), e = E.find(e => e[0] === a && e[1] === b); if (!e) return
-    show(edgeHTML(a, b, e[2])); world.classList.add('dim'); $$(`[data-id="${h}"]`).forEach(x => x.classList.add('hit', 'sel')); hitNode(a); hitNode(b)
+    show(edgeHTML(a, b, e[2]), h); world.classList.add('dim'); $$(`[data-id="${h}"]`).forEach(x => x.classList.add('hit', 'sel')); hitNode(a); hitNode(b)
     const A = pos(a), B = pos(b); look((A.x + B.x) / 2, (A.y + B.y) / 2 + 50)
   } else if (Q[h]) {
-    show(qHTML(h)); world.classList.add('dim'); const r = Q[h].route
+    show(qHTML(h), h); world.classList.add('dim'); const r = Q[h].route
     r.forEach(id => { // 標號就是右側的步驟編號
       hitNode(id); const at = Q[h].steps.map((x, i) => x[0] === id ? i + 1 : 0).filter(Boolean)
       if (at.length) $('#n-' + id).insertAdjacentHTML('beforeend', `<span class="num">${span(at)}</span>`)
@@ -156,11 +160,13 @@ function route () {
     $$('.e,.lab').forEach(e => { if (r.includes(e.dataset.a) && r.includes(e.dataset.b)) e.classList.add('hit') })
     const ps = r.map(pos), x0 = Math.min(...ps.map(p => p.x - p.w / 2)) - 60, x1 = Math.max(...ps.map(p => p.x + p.w / 2)) + 60, y0 = Math.min(...ps.map(p => p.y)) - 60, y1 = Math.max(...ps.map(p => p.y)) + 160
     fitBox(x0, y0, x1 - x0, y1 - y0, .95)
-  } else if (h === 'clue' || h === 'exam') { if (boot) fitAll(); show(h === 'clue' ? clueHTML() : examHTML()) } // 地圖不動，免得縮到看不清
+  } else if (h === 'clue' || h === 'exam' || h === 'notes') { if (boot) fitAll(); show(h === 'clue' ? clueHTML() : h === 'exam' ? examHTML() : NB.page()) } // 地圖不動，免得縮到看不清
   else if (h === 'map') { body.classList.remove('open'); draw(true) } // 關掉說明，地圖留在原位
   else { body.classList.remove('open'); CH[h] ? fitCh(h) : fitAll() }
 }
 addEventListener('hashchange', route); let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; route() } else draw() }) // 手機網址列收合只改高度，不重設視角
+NB.reload = () => { panel.innerHTML = NB.page() }
+NB.onKnown = () => { ok = NB.known(); for (const id in N) $('#n-' + id).classList.toggle('ok', ok.has(id)); const b = $('[data-ok]'); if (b) { const y = ok.has(b.dataset.ok); b.classList.toggle('y', y); b.textContent = y ? '✓ 已經會了' : '標成會了' } }
 const go = h => { if (location.hash === '#' + h || (!h && !location.hash)) route(); else location.hash = h }
 
 /* ── 操作 ── */
@@ -171,7 +177,7 @@ $('#in').onclick = () => { const r = room(); zoomAt(v.k * 1.3, r.w / 2, r.h / 2,
 $('#out').onclick = () => { const r = room(); zoomAt(v.k / 1.3, r.w / 2, r.h / 2, true) }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ok]'); if (b) {
-    const id = b.dataset.ok; ok.has(id) ? ok.delete(id) : ok.add(id); try { localStorage.setItem('econ8819-ok', JSON.stringify([...ok])) } catch {}
+    const id = b.dataset.ok; ok.has(id) ? ok.delete(id) : ok.add(id); NB.setKnown(id, ok.has(id))
     b.classList.toggle('y', ok.has(id)); b.textContent = ok.has(id) ? '✓ 已經會了' : '標成會了'; $('#n-' + id).classList.toggle('ok', ok.has(id)); return
   }
   const a = e.target.closest('a[href^="#"]'); if (!a) return
@@ -204,4 +210,4 @@ view.addEventListener('gesturechange', e => { e.preventDefault(); if (!pts.size)
 view.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(v.k * Math.exp(-e.deltaY * .01), e.clientX, e.clientY - 52); else { v.x -= e.deltaX; v.y -= e.deltaY; draw() } }, { passive: false })
 view.addEventListener('focusin', () => { view.scrollLeft = view.scrollTop = 0 })
 
-document.fonts.load('18px KaTeX_Main').finally(() => { body.classList.add('boot'); build(); route(); boot = false; requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('boot'))) })
+document.fonts.load('18px KaTeX_Main').finally(() => { body.classList.add('boot'); build(); route(); boot = false; NB.start(); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('boot'))) })
