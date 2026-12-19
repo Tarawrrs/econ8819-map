@@ -160,7 +160,7 @@ function route () {
   else if (h === 'map') { body.classList.remove('open'); draw(true) } // 關掉說明，地圖留在原位
   else { body.classList.remove('open'); CH[h] ? fitCh(h) : fitAll() }
 }
-addEventListener('hashchange', route); addEventListener('resize', () => route())
+addEventListener('hashchange', route); let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; route() } else draw() }) // 手機網址列收合只改高度，不重設視角
 const go = h => { if (location.hash === '#' + h || (!h && !location.hash)) route(); else location.hash = h }
 
 /* ── 操作 ── */
@@ -175,23 +175,32 @@ document.addEventListener('click', e => {
     b.classList.toggle('y', ok.has(id)); b.textContent = ok.has(id) ? '✓ 已經會了' : '標成會了'; $('#n-' + id).classList.toggle('ok', ok.has(id)); return
   }
   const a = e.target.closest('a[href^="#"]'); if (!a) return
-  if (moved) { e.preventDefault(); return }
+  if (moved && view.contains(a)) { e.preventDefault(); return } // 只擋地圖上拖動後誤觸的點，工具列照常
   if (body.classList.contains('quiz') && a.classList.contains('lab') && !a.classList.contains('br') && !a.classList.contains('shown')) { e.preventDefault(); a.classList.add('shown'); return }
   e.preventDefault(); go(decodeURIComponent(a.getAttribute('href').slice(1)))
 })
 let moved = false; const pts = new Map(); let pinch = 0
 view.addEventListener('dragstart', e => e.preventDefault())
-view.addEventListener('pointerdown', e => { if (e.button) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = false; pinch = 0 })
+const drop = id => { id === undefined ? pts.clear() : pts.delete(id); pinch = 0; if (!pts.size) view.classList.remove('drag') }
+addEventListener('pointerdown', e => { if (e.isPrimary) { drop(); moved = false } }, true) // 新的一次按下，先清掉上次可能沒收到「放開」的殘留
+view.addEventListener('pointerdown', e => { if (e.button) return; pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0 })
 addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return
+  if (e.pointerType === 'mouse' && !e.buttons) return drop()
   const [px, py] = pts.get(e.pointerId), dx = e.clientX - px, dy = e.clientY - py
   if (!moved && Math.hypot(dx, dy) < 5) return
-  moved = true; view.classList.add('drag'); pts.set(e.pointerId, [e.clientX, e.clientY])
+  if (!moved) { moved = true; view.classList.add('drag') }
+  pts.set(e.pointerId, [e.clientX, e.clientY])
   if (pts.size === 1) { v.x += dx; v.y += dy; draw() } else {
     const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt(v.k * d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 52); pinch = d
   }
 })
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { pts.delete(e.pointerId); pinch = 0; view.classList.remove('drag') })
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => drop(e.pointerId), true)
+addEventListener('blur', () => drop())
+// Mac 的 Safari：觸控板兩指縮放走 gesture 事件，不是 wheel
+let gk = 1
+view.addEventListener('gesturestart', e => { e.preventDefault(); gk = v.k })
+view.addEventListener('gesturechange', e => { e.preventDefault(); if (!pts.size) zoomAt(gk * e.scale, e.clientX, e.clientY - 52) })
 view.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(v.k * Math.exp(-e.deltaY * .01), e.clientX, e.clientY - 52); else { v.x -= e.deltaX; v.y -= e.deltaY; draw() } }, { passive: false })
 view.addEventListener('focusin', () => { view.scrollLeft = view.scrollTop = 0 })
 
