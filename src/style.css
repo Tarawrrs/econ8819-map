@@ -133,3 +133,4 @@ summary{cursor:pointer;padding:11px 0;font-weight:600}details[open]{padding-bott
 #gh input{width:100%;font:16px/1.5 ui-monospace,Menlo,monospace;padding:9px 11px;border:1px solid #aab4bc;border-radius:8px}
 #gh .row{display:flex;gap:8px;margin-top:16px}#gh .row span{flex:1}#gh .row button{border:1px solid var(--line);border-radius:8px;padding:6px 14px}#gh .row .pri{background:var(--ink);color:#fff;border-color:var(--ink)}
 @media print{#gh{display:none}}
+.mxl{display:inline-block;margin-top:12px;background:var(--c2,#eef1f3);border-radius:8px;padding:5px 14px;font-weight:500;text-decoration:none}.mxl:hover{text-decoration:underline}

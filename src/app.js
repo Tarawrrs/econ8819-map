@@ -132,9 +132,11 @@ function qHTML (k) {
 
 /* ── 路由：每個畫面都有網址，上一頁可用 ── */
 function clear () { world.classList.remove('dim'); $$('.sel,.hit').forEach(e => e.classList.remove('sel', 'hit')); $$('.num').forEach(e => e.remove()) }
+// 有矩陣互動展示的點
+const MX = { POOL: 'stack', CLUS: 'var', EC: 're', RE: 're', FE: 'fe', FD: 'fd', TW: 'tw', Q3: 'tw' }
 function show (html, key) {
   const was = body.classList.contains('open'); body.classList.add('open'); panel.innerHTML = html
-  if (key) (panel.querySelector('.lead,.ask') || panel.querySelector('h1')).insertAdjacentHTML('afterend', NB.box(key)) // 筆記欄放在重點下面
+  if (key) (panel.querySelector('.lead,.ask') || panel.querySelector('h1')).insertAdjacentHTML('afterend', (MX[key] ? `<a class="mxl" href="panel.html#${MX[key]}">看矩陣怎麼運作 →</a>` : '') + NB.box(key)) // 筆記欄放在重點下面
   NB.status(); $('#panel').scrollTop = 0; return was
 }
 const span = a => a.reduce((g, n) => { const l = g[g.length - 1]; l && l[1] === n - 1 ? l[1] = n : g.push([n, n]); return g }, []).map(([a, b]) => a === b ? a : a + '–' + b).join('、')

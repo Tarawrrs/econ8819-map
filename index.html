@@ -134,8 +134,9 @@ summary{cursor:pointer;padding:11px 0;font-weight:600}details[open]{padding-bott
 #gh input{width:100%;font:16px/1.5 ui-monospace,Menlo,monospace;padding:9px 11px;border:1px solid #aab4bc;border-radius:8px}
 #gh .row{display:flex;gap:8px;margin-top:16px}#gh .row span{flex:1}#gh .row button{border:1px solid var(--line);border-radius:8px;padding:6px 14px}#gh .row .pri{background:var(--ink);color:#fff;border-color:var(--ink)}
 @media print{#gh{display:none}}
+.mxl{display:inline-block;margin-top:12px;background:var(--c2,#eef1f3);border-radius:8px;padding:5px 14px;font-weight:500;text-decoration:none}.mxl:hover{text-decoration:underline}
 </style></head><body>
-<nav id="bar"><a href="#" data-all="1">全圖</a><a class="gm" href="#gm">1 GMM</a><a class="ts" href="#ts">2 時間序列</a><a class="pd" href="#pd">3 Panel</a><span class="div"></span><a href="#clue">讀題線索</a><a href="#exam" data-q="1">2025 考古題</a><a href="#notes">我的筆記</a><button id="sync"></button><span class="sp"></span><button id="quiz" aria-pressed="false">遮住箭頭自我測驗</button></nav>
+<nav id="bar"><a href="#" data-all="1">全圖</a><a class="gm" href="#gm">1 GMM</a><a class="ts" href="#ts">2 時間序列</a><a class="pd" href="#pd">3 Panel</a><span class="div"></span><a href="#clue">讀題線索</a><a href="#exam" data-q="1">2025 考古題</a><a href="panel.html">Panel 矩陣</a><a href="#notes">我的筆記</a><button id="sync"></button><span class="sp"></span><button id="quiz" aria-pressed="false">遮住箭頭自我測驗</button></nav>
 <main id="view"><div id="world"></div></main>
 <div id="leg"><span><i></i>卡住了，換下一招</span><span><i class="d"></i>別章的同一招</span><span><i class="b"></i>這裡會壞</span><span><i class="o"></i>這次不考</span></div>
 <div id="zoom"><button id="out" aria-label="縮小">−</button><button id="in" aria-label="放大">＋</button></div>
@@ -983,9 +984,11 @@ function qHTML (k) {
 
 /* ── 路由：每個畫面都有網址，上一頁可用 ── */
 function clear () { world.classList.remove('dim'); $$('.sel,.hit').forEach(e => e.classList.remove('sel', 'hit')); $$('.num').forEach(e => e.remove()) }
+// 有矩陣互動展示的點
+const MX = { POOL: 'stack', CLUS: 'var', EC: 're', RE: 're', FE: 'fe', FD: 'fd', TW: 'tw', Q3: 'tw' }
 function show (html, key) {
   const was = body.classList.contains('open'); body.classList.add('open'); panel.innerHTML = html
-  if (key) (panel.querySelector('.lead,.ask') || panel.querySelector('h1')).insertAdjacentHTML('afterend', NB.box(key)) // 筆記欄放在重點下面
+  if (key) (panel.querySelector('.lead,.ask') || panel.querySelector('h1')).insertAdjacentHTML('afterend', (MX[key] ? `<a class="mxl" href="panel.html#${MX[key]}">看矩陣怎麼運作 →</a>` : '') + NB.box(key)) // 筆記欄放在重點下面
   NB.status(); $('#panel').scrollTop = 0; return was
 }
 const span = a => a.reduce((g, n) => { const l = g[g.length - 1]; l && l[1] === n - 1 ? l[1] = n : g.push([n, n]); return g }, []).map(([a, b]) => a === b ? a : a + '–' + b).join('、')
